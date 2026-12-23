@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Lista spesa</title>
+<!--
+  ESEMPIO. È l'app più semplice che rispetta tutte le regole della skill /app:
+  un file solo, niente preso da internet, i dati sul telefono, scarica e ricarica.
+  Si legge come modello: la struttura (stato -> disegna -> salva) va bene per quasi tutto.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --sfondo: #fbfaf8;
+    --carta: #ffffff;
+    --testo: #1b1b1a;
+    --tenue: #6b6a66;
+    --bordo: #e6e3dd;
+    --tinta: #0f766e;
+    --su-tinta: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --sfondo: #16181a;
+      --carta: #1f2224;
+      --testo: #f1f0ed;
+      --tenue: #9a9a95;
+      --bordo: #303437;
+      --tinta: #2dd4bf;
+      --su-tinta: #09211e;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--sfondo);
+    color: var(--testo);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .foglio { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+  h1 { font-size: 1.5rem; letter-spacing: -0.01em; margin: 0 0 0.25rem; }
+  .conteggio { color: var(--tenue); font-size: 0.95rem; margin: 0 0 1.25rem; }
+
+  form { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+  input[type=text] {
+    flex: 1; min-width: 0; height: 3rem; padding: 0 0.875rem;
+    font-size: 1rem; color: var(--testo); background: var(--carta);
+    border: 1px solid var(--bordo); border-radius: 0.75rem;
+  }
+  input[type=text]:focus { outline: 2px solid var(--tinta); outline-offset: -1px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 0.75rem;
+    border: 1px solid transparent; background: var(--tinta); color: var(--su-tinta);
+    min-height: 3rem; padding: 0 1.1rem; font-weight: 600;
+  }
+  button:active { transform: translateY(1px); }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex; align-items: center; gap: 0.75rem;
+    background: var(--carta); border: 1px solid var(--bordo);
+    border-radius: 0.75rem; padding: 0.625rem 0.75rem; margin-bottom: 0.5rem;
+  }
+  li .voce {
+    flex: 1; min-height: 2.75rem; display: flex; align-items: center;
+    background: none; border: 0; color: inherit; text-align: left;
+    padding: 0; font: inherit;
+  }
+  li.presa .voce { color: var(--tenue); text-decoration: line-through; }
+  .segno {
+    width: 1.5rem; height: 1.5rem; flex: none; border-radius: 50%;
+    border: 2px solid var(--bordo); margin-right: 0.25rem;
+  }
+  li.presa .segno { background: var(--tinta); border-color: var(--tinta); }
+  .via {
+    background: none; color: var(--tenue); border: 0;
+    min-width: 2.75rem; min-height: 2.75rem; font-size: 1.25rem; padding: 0;
+  }
+  .vuoto { color: var(--tenue); text-align: center; padding: 2.5rem 1rem; }
+
+  .piede {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--bordo);
+  }
+  .piede button {
+    background: none; color: var(--tenue); border: 1px solid var(--bordo);
+    font-weight: 400; font-size: 0.9rem; min-height: 2.75rem;
+  }
+</style>
+</head>
+<body>
+<main class="foglio">
+  <h1>Lista spesa</h1>
+  <p class="conteggio" id="conteggio"></p>
+
+  <form id="aggiungi">
+    <input type="text" id="testo" placeholder="Cosa serve?" autocomplete="off" enterkeyhint="done" aria-label="Cosa serve">
+    <button type="submit">Aggiungi</button>
+  </form>
+
+  <ul id="lista"></ul>
+  <p class="vuoto" id="vuoto" hidden>La lista è vuota.<br>Scrivi qui sopra cosa ti serve.</p>
+
+  <div class="piede">
+    <button type="button" id="scarica">Scarica i dati</button>
+    <button type="button" id="ricarica">Ricarica i dati</button>
+    <button type="button" id="pulisci">Togli le cose prese</button>
+  </div>
+  <input type="file" id="file" accept="application/json" hidden>
+</main>
+
+<script>
+// --- lo stato: una lista di cose, ognuna con un nome e se è stata presa -------
+const CHIAVE = 'lista-spesa/v1';   // non si cambia senza prevedere il recupero dei dati vecchi
+let cose = leggi();
+
+function leggi() {
+  try {
+    const salvato = JSON.parse(localStorage.getItem(CHIAVE));
+    return Array.isArray(salvato) ? salvato : [];
+  } catch { return []; }
+}
+function salva() {
+  try { localStorage.setItem(CHIAVE, JSON.stringify(cose)); }
+  catch { /* spazio finito o navigazione privata: l'app continua a funzionare */ }
+}
+
+// --- disegna ------------------------------------------------------------------
+const lista = document.getElementById('lista');
+const vuoto = document.getElementById('vuoto');
+const conteggio = document.getElementById('conteggio');
+
+function disegna() {
+  lista.textContent = '';
+  cose.forEach((cosa, i) => {
+    const li = document.createElement('li');
+    if (cosa.presa) li.className = 'presa';
+
+    const voce = document.createElement('button');
+    voce.type = 'button';
+    voce.className = 'voce';
+    voce.setAttribute('aria-pressed', String(!!cosa.presa));
+    const segno = document.createElement('span');
+    segno.className = 'segno';
+    voce.append(segno, document.createTextNode(cosa.nome));
+    voce.onclick = () => { cose[i].presa = !cose[i].presa; salva(); disegna(); };
+
+    const via = document.createElement('button');
+    via.type = 'button';
+    via.className = 'via';
+    via.textContent = '×';
+    via.setAttribute('aria-label', 'Togli ' + cosa.nome);
+    via.onclick = () => { cose.splice(i, 1); salva(); disegna(); };
+
+    li.append(voce, via);
+    lista.append(li);
+  });
+
+  vuoto.hidden = cose.length > 0;
+  const prese = cose.filter((c) => c.presa).length;
+  conteggio.textContent = cose.length
+    ? `${prese} ${prese === 1 ? 'presa' : 'prese'} su ${cose.length}`
+    : '';
+}
+
+// --- i gesti ------------------------------------------------------------------
+document.getElementById('aggiungi').onsubmit = (e) => {
+  e.preventDefault();
+  const campo = document.getElementById('testo');
+  const nome = campo.value.trim();
+  if (!nome) return;
+  cose.push({ nome, presa: false });
+  campo.value = '';
+  salva(); disegna();
+};
+
+document.getElementById('pulisci').onclick = () => {
+  cose = cose.filter((c) => !c.presa);
+  salva(); disegna();
+};
+
+// --- scarica e ricarica: i dati sono sempre tuoi -------------------------------
+document.getElementById('scarica').onclick = () => {
+  const dati = { app: 'lista-spesa', versione: 1, salvato: new Date().toISOString(), cose };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(dati, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lista-spesa-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+document.getElementById('ricarica').onclick = () => document.getElementById('file').click();
+document.getElementById('file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const dati = JSON.parse(await file.text());
+    const arrivate = Array.isArray(dati) ? dati : dati.cose;
+    if (!Array.isArray(arrivate)) throw new Error('formato');
+    cose = arrivate.filter((c) => c && typeof c.nome === 'string')
+                   .map((c) => ({ nome: c.nome, presa: !!c.presa }));
+    salva(); disegna();
+  } catch {
+    alert('Questo file non sembra una lista salvata da qui.');
+  }
+  e.target.value = '';
+};
+
+disegna();
+</script>
+</body>
+</html>
