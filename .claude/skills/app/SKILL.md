@@ -35,7 +35,8 @@ Regole di stile, da rispettare senza eccezioni:
 - pulsanti alti almeno 44 px, testo almeno 16 px (sotto i 16 px iPhone zuma da solo quando si scrive);
 - tutto a una colonna, niente tabelle larghe;
 - funziona ruotando il telefono;
-- niente animazioni inutili.
+- niente animazioni inutili;
+- **ogni elenco vuoto ha la sua frase** («Ancora niente per oggi», «Nessun allenamento nei giorni scorsi»): una sezione vuota e muta sembra rotta.
 
 Per lavori più curati c'è la skill `frontend-design`.
 
@@ -54,6 +55,8 @@ In breve: `git add -A`, `git commit`, `git push` su `main`. In un minuto l'app �
 `https://<nome-utente>.github.io/<nome-repo>/<nome-breve>/`.
 
 Poi aggiorna `index.html` nella radice del repo, aggiungendo l'app all'elenco.
+
+Prima di darle l'indirizzo, **aprilo tu** (`curl -s -o /dev/null -w "%{http_code}" <indirizzo>`): se non risponde `200`, aspetta un minuto e riprova, invece di mandarla su una pagina bianca.
 
 **Dai sempre l'indirizzo completo scritto per esteso**, perché lo deve toccare dal telefono.
 
